@@ -124,7 +124,7 @@ Two settings need changing from their defaults. The Dashboard may not show them,
 
 **Session expiry.** The connection can require a `session_expiry` claim that Okta doesn't send. Login then fails with `The upstream Identity Provider did not return a session_expiry claim`. Turn it off with `id_token_session_expiry_supported: false`.
 
-A PATCH to `options` **replaces the whole object**, and the API never returns the client secret. So read the options, add the secret back, and send everything:
+A PATCH to `options` **replaces the whole object**, and the API doesn't give you back a usable client secret. So read the options, add the secret back, and send everything:
 
 ```bash
 CONNECTION_ID=con_xxxxxxxxxxxx
@@ -237,7 +237,7 @@ Open the Inspector at `http://127.0.0.1:6274`, so the redirect URI matches what 
 Connect, then call `whoami` and `order_pizza`.
 
 - **Reconnecting skips the login.** The Inspector caches the Okta ID token. To force a new login, click **Clear stored OAuth state** and sign out of Okta at `https://<okta-domain>/login/signout`.
-- **Known issue with trailing-slash issuers.** Some Inspector versions remove the trailing slash from the authorization server URL before they send it as the `audience`. Auth0's issuer ends with `/`, so Okta answers `invalid_target` ("The token request contains an invalid target."). You can confirm by looking at the audience in **Network** export from the Inspector: it reads `https://<auth0-domain>` without the slash. The script sends the slash and is not affected, so use the script if the Inspector in your version has this problem. If you patch a local copy, expect to lose the change when it updates.
+- **Known issue with trailing-slash issuers.** The Inspector removes the trailing slash from the authorization server URL before it sends it as the `audience` in leg 2. Versions 2.13.0 to 2.17.0 all do this (`core/auth/ema/emaFlow.ts`). Auth0's issuer ends with `/`, so Okta answers `invalid_target` ("The token request contains an invalid target."). It's tracked in [modelcontextprotocol/inspector#3098](https://github.com/modelcontextprotocol/inspector/issues/3098). You can confirm it in the Inspector's network export: the `audience` reads `https://<auth0-domain>` with no slash. The script sends the slash and isn't affected, so use the script until a fixed Inspector is released. If you patch a local copy of the Inspector instead, expect to lose the change when it updates.
 
 ## Using a CIMD client instead of a client secret
 
