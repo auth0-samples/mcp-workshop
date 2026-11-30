@@ -9,6 +9,7 @@ Work through the steps in order. Every step is a branch, and each step's guide l
 | 2    | `step-2-add-auth`         | [Add Auth0 authentication](02-add-auth.md)            |
 | 3    | `step-3-add-client`       | [Add the client and CIMD file](03-add-client-cimd.md) |
 | 4    | `step-4-tool-permissions` | [Per-tool permissions](04-tool-permissions.md)        |
+| 5    | `step-5-cross-app-access` | [Cross App Access](05-cross-app-access.md)            |
 
 ## Moving between steps
 
@@ -37,3 +38,4 @@ MCP server (xmcp + @xmcp-dev/auth0)  <------+ verifies JWT, checks tool:<name> p
 - **Step 2:** the server rejects requests without a valid Auth0 access token and tells clients where to log in.
 - **Step 3:** the client identifies itself to Auth0 with a hosted CIMD file instead of dynamic registration.
 - **Step 4:** Auth0 roles and permissions decide which tools a user can call.
+- **Step 5:** the user's company IdP (Okta) can approve the client with Cross App Access, so no consent prompt is needed. The server is unchanged.
