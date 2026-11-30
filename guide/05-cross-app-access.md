@@ -239,6 +239,31 @@ Connect, then call `whoami` and `order_pizza`.
 - **Reconnecting skips the login.** The Inspector caches the Okta ID token. To force a new login, click **Clear stored OAuth state** and sign out of Okta at `https://<okta-domain>/login/signout`.
 - **Known issue with trailing-slash issuers.** Some Inspector versions remove the trailing slash from the authorization server URL before they send it as the `audience`. Auth0's issuer ends with `/`, so Okta answers `invalid_target` ("The token request contains an invalid target."). You can confirm by looking at the audience in **Network** export from the Inspector: it reads `https://<auth0-domain>` without the slash. The script sends the slash and is not affected, so use the script if the Inspector in your version has this problem. If you patch a local copy, expect to lose the change when it updates.
 
+## Using a CIMD client instead of a client secret
+
+Step 3 registered a Client ID Metadata Document (CIMD) client. In principle it can also be the Requesting App, with no client secret anywhere. The Auth0 docs list CIMD clients as supported Requesting Apps.
+
+**This did not work in testing.** The setup below got all the way to Auth0's token endpoint and was refused there. Treat it as unverified, and use the regular web app from step 2.1 for this guide.
+
+What was set up:
+
+- The CIMD application in Auth0 with **Cross App Access** on, `token_endpoint_auth_method: none`, and explicit user and client grants on the MCP API.
+- On the Okta agent's resource connection, the client ID registered in the resource app set to the CIMD URL (the external client ID, for example `https://cimd.example.com/client-metadata`). Okta then put that URL in the ID-JAG's `client_id` claim.
+- In the MCP Inspector, **Resource AS Client ID** set to the CIMD URL and the secret left empty.
+
+Auth0 then failed the exchange. Its log entry (`idjag_exchange_failed`) shows it found the right client, so this isn't a wrong-client problem:
+
+```
+client_name: <your CIMD application>
+client_is_first_party: false
+details.requested_client_id: https://cimd.example.com/client-metadata
+description: Identity Assertion Authorization Grant is not enabled for the requesting application.
+```
+
+The same flag reads as active on that application in the API and the Dashboard. The difference from the working client is that it's **third-party and public**. One untested idea is that Auth0 requires an authenticated (`private_key_jwt`) client here. No released MCP Inspector can test that yet, because private-key client authentication at this step was merged after Inspector 2.17.0.
+
+If you change the client, change both sides together: the client ID on the Okta resource connection must be exactly what the client presents to Auth0, or Auth0 answers `"client_id" does not match the requesting application`. Okta locks that field after saving, so delete the resource connection and add it again.
+
 ## Troubleshooting
 
 Errors in the order you're likely to hit them:
@@ -255,6 +280,8 @@ Errors in the order you're likely to hit them:
 | Step 2       | `invalid_client: Invalid value for 'client_id'`                       | A key is configured but the agent's **Public/private key** method isn't active. Match the active method    |
 | Step 2       | `User is not assigned to the client application`                      | Assign the user to the **Resource App** as well (step 1.2)                                                 |
 | Step 3       | `invalid_grant: User not found`                                       | Log in once through the Okta Workforce connection with **Try** (step 2.3)                                  |
+| Step 3       | `invalid_grant: "client_id" does not match the requesting application`  | The client authenticating at Auth0 differs from the `client_id` Okta put in the ID-JAG. Make the Okta resource connection's client ID equal the Auth0 client you use |
+| Step 3       | `unauthorized_client: Identity Assertion Authorization Grant is not enabled` | Turn on **Cross App Access** for the Auth0 client. A third-party public CIMD client still failed with the flag on (see above) |
 | Auth0 login  | `The client does not have a JWKSet configured`                        | The connection uses `private_key_jwt`. Switch it to the client secret (step 2.2)                           |
 | Auth0 login  | `did not return a session_expiry claim`                               | Set `id_token_session_expiry_supported` to `false` (step 2.2)                                              |
 | Step 4       | `permissions` is empty / tool refused                                 | The Auth0 user has no role. Assign one (step 2.4)                                                          |
