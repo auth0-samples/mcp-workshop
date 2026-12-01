@@ -22,13 +22,67 @@ git diff step-4-tool-permissions step-5-cross-app-access
 
 ## How it works
 
+The user signs in once with Okta. The client then swaps that identity for an ID-JAG at Okta, and the ID-JAG for an Auth0 access token. The MCP server only ever sees the Auth0 token.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Client as Requesting client<br/>(script or Inspector)
+    participant Okta as Okta<br/>(enterprise IdP)
+    participant Auth0 as Auth0<br/>(resource authorization server)
+    participant MCP as MCP server
+
+    User->>Client: Start the flow
+    Client->>Okta: Log in with authorization code and PKCE
+    Okta-->>Client: ID token
+    Client->>Okta: Token exchange, ID token for ID-JAG<br/>audience = Auth0 issuer, resource = MCP URL
+    Note over Okta: Checks the agent's resource connection<br/>and the user's assignments
+    Okta-->>Client: ID-JAG (client_id = the Auth0 client)
+    Client->>Auth0: POST /oauth/token with the ID-JAG<br/>grant type jwt-bearer
+    Note over Auth0: Validates the ID-JAG via the Okta Workforce connection<br/>The user must already exist
+    Auth0-->>Client: Access token (roles become permissions)
+    Client->>MCP: tools/call with the Bearer token
+    MCP-->>Client: Tool result
 ```
-Requesting App (script or MCP Inspector)
-   1. log in with Okta (OIDC)                          ---> Okta (enterprise IdP)    ID token
-   2. exchange the ID token for an ID-JAG              ---> Okta                     ID-JAG
-   3. present the ID-JAG (jwt-bearer grant)            ---> Auth0                    access token
-   4. call the MCP server with the access token        ---> MCP server (unchanged)
+
+### How the Okta and Auth0 pieces connect
+
+This is what you configure in sections 1 and 2. The thick arrows are the two links that most often go wrong: the agent's resource connection, and the issuer on the Resource App.
+
+```mermaid
+flowchart LR
+    subgraph Okta["Okta (enterprise IdP)"]
+        OU["Test user"]
+        ORA["Requesting App<br/>OIDC web app"]
+        OAG["AI agent<br/>user access = Requesting App"]
+        ORS["Resource App<br/>OIDC web app<br/>XAA card: issuer = Auth0 issuer, with trailing slash"]
+    end
+
+    subgraph Auth0["Auth0 (resource authorization server)"]
+        ACON["Okta Workforce connection<br/>Cross App Access: Resource Application role"]
+        AREQ["Requesting App<br/>regular web app, Cross App Access on"]
+        AUSR["Auth0 user with the Okta identity<br/>role: Pizza Orderer"]
+        AAPI["MCP API<br/>http://localhost:3001/mcp<br/>tool:whoami, tool:order_pizza"]
+    end
+
+    MCP["MCP server<br/>unchanged"]
+
+    OU -->|signs in| ORA
+    OAG -->|linked as the user access app| ORA
+    OAG ==>|"resource connection: Auth0 client ID and resource identifier"| ORS
+    ACON -->|"federates with, using the Resource App client ID and secret"| ORS
+    ACON -->|creates on first login| AUSR
+    AREQ -->|"presents the ID-JAG"| AAPI
+    AUSR -->|"roles give permissions"| AAPI
+    ORS ==>|"issuer must equal the Auth0 issuer"| ACON
+    AAPI -->|"access token for the MCP URL"| MCP
 ```
+
+Two values must line up across the two sides:
+
+- The **Auth0 client ID** on the agent's resource connection must be the client that authenticates at Auth0 (the Requesting App in Auth0). Okta copies it into the ID-JAG's `client_id` claim, and Auth0 compares the two.
+- The **Issuer URL** on the Resource App must equal Auth0's issuer exactly, trailing slash included. It becomes the ID-JAG's `aud`.
 
 - **Okta decides.** Its admin policy (the agent's resource connection) says whether this client may reach this resource for this user. No redirect to Auth0 is needed.
 - **Auth0 trusts Okta** through an Okta Workforce enterprise connection that has the **Cross App Access: Resource Application** role.
