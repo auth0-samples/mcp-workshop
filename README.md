@@ -19,6 +19,7 @@ Each step of the workshop is a git branch, and every code change and Auth0 setti
 | 2    | `step-2-add-auth`         | The server is protected by Auth0 and both tools know who is calling   |
 | 3    | `step-3-add-client`       | A `client/` folder that serves the Client ID Metadata Document (CIMD) |
 | 4    | `step-4-tool-permissions` | Each tool call is checked against a per-tool permission               |
+| 5    | `step-5-cross-app-access` | Okta approves the client with Cross App Access (ID-JAG), no consent   |
 
 Each branch builds on the previous one. `main` is the same as `step-1-start-state`. The `guide/` folder is identical on every branch.
 
@@ -75,6 +76,7 @@ Follow the steps in order:
 2. [Add Auth0 authentication](guide/02-add-auth.md)
 3. [Add the client and CIMD file](guide/03-add-client-cimd.md)
 4. [Per-tool permissions](guide/04-tool-permissions.md)
+5. [Cross App Access](guide/05-cross-app-access.md)
 
 ## License
 
